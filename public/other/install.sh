@@ -44,24 +44,18 @@ GREEN="\033[0;32m"
 RESET="\033[0m"
 BOLD="\033[1m"
 
-noxversionapi="https://www.usenoxium.xyz/api/macstatus.json"
+noxversionapi="https://noxium.yeenrux.dev/api/macstatus.json"
 robloxapi="https://clientsettingscdn.roblox.com/v2/client-version/MacPlayer"
+noxui="https://noxium.yeenrux.dev/builds/noxium.zip"
 
-# noxsiliconexeczip="https://www.usenoxium.xyz/builds/silicon.zip"
-# noxintelexeczip="https://www.usenoxium.xyz/builds/intel.zip"
-noxapi="https://www.usenoxium.xyz/builds/noxium-api.zip" # api handles both silicon and intel on it's own
-noxui="https://www.usenoxium.xyz/builds/noxium-ui.zip"
-
-noxlauncherzip="https://www.usenoxium.xyz/builds/native-launcher.zip"
 siliconappPath="/Applications/Roblox.app"
 intelappPath="/Applications/RobloxPlayer.app"
 noxdir="$HOME/Documents/Noxium"
-execdir="$noxdir/Executable"
 workdir="$noxdir/Workspace"
 confdir="$noxdir/Config"
 tmp="/tmp"
 
-if [ -z "$siliconappPath" ] || [ -z "$noxdir" ] || [ -z "$execdir" ]; then
+if [ -z "$siliconappPath" ] || [ -z "$noxdir" ]; then
     echo "Error"
     exit 1
 fi
@@ -70,7 +64,6 @@ step() { echo -e "${BOLD}${DARK_PURPLE}▶ $1${RESET}"; }
 ok() { echo -e "${BOLD}${GREEN}✓ $1${RESET}"; }
 warn() { echo -e "${BOLD}${PURPLE}! $1${RESET}"; }
 err() { echo -e "${BOLD}${CYAN}✘ $1${RESET}"; }
-
 
 progress_bar() {
     local total=$1
@@ -84,33 +77,25 @@ progress_bar() {
     local empty=$((width - filled))
 
     printf "\r${BOLD}${DARK_PURPLE}[%s%s] ${PINK}%3d%%${RESET}" \
-        "$(printf "%.0s#" $(seq 1 $filled))" \
-        "$(printf "%.0s." $(seq 1 $empty))" \
+        "$(printf "%.0s#" $(seq 1 "$filled"))" \
+        "$(printf "%.0s." $(seq 1 "$empty"))" \
         "$percentage"
 }
 
 checkversions() {
     step "Checking versions..."
-    ternal_version=$(curl -s "$noxversionapi" 2>/dev/null | grep -oE '"rbxversion":[[:space:]]*"[^"]*"' | cut -d'"' -f4)
+    terno_version=$(curl -s "$noxversionapi" 2>/dev/null | grep -oE '"rbxversion":[[:space:]]*"[^"]*"' | cut -d'"' -f4)
     ro_versions=$(curl -s "$robloxapi" 2>/dev/null)
     ro_version=$(echo "$ro_versions" | grep -oE '"clientVersionUpload":"[^"]*"' | cut -d'"' -f4)
 
-    if [ "$ternal_version" == "$ro_version" ]; then
-        ok "Versions match ($ternal_version)"
+    if [ "$terno_version" == "$ro_version" ]; then
+        ok "Versions match ($terno_version)"
         echo
     else
         # more clear cuz skids like to bother me with ts
-        err "Noxium is currently oudated... Roblox Version: $ternal_version | Latest Noxium Roblox Version: $ro_version"
+        err "Noxium is currently oudated... Roblox Version: $terno_version | Latest Noxium Roblox Version: $ro_version"
         exit 1
     fi
-}
-
-getents() {
-    step "Downloading entitlements"
-    curl -s -L "https://www.usenoxium.xyz/assets/signing.entitlements" -o "./signing.entitlements" 2>/dev/null
-
-    ok "Completed"
-    echo
 }
 
 installroblox() {
@@ -144,11 +129,11 @@ installroblox() {
 
     total=$(curl -sI "$url" | grep -i Content-Length | awk '{print $2}' | tr -d '\r')
     [ -z "$total" ] && total=1
-    
+
     curl -fsSL "$url" -o "$out" >/dev/null 2>&1 &
     pid=$!
-    
-    while kill -0 $pid 2>/dev/null; do
+
+    while kill -0 "$pid" 2>/dev/null; do
         if [ -f "$out" ]; then
             current=$(stat -f%z "$out" 2>/dev/null || echo 0)
             progress_bar "$total" "$current"
@@ -156,7 +141,7 @@ installroblox() {
         sleep 0.1
     done
 
-    wait $pid
+    wait "$pid"
     progress_bar "$total" "$total"
     echo
 
@@ -180,11 +165,11 @@ installroblox() {
 
 setupdirs() {
     step "Creating directories..."
-    mkdir -p "$execdir" "$workdir" "$confdir/other" 2>/dev/null
+    mkdir -p "$workdir" "$confdir/other" "$noxdir/External/Configs" "$noxdir/Executor/Workspace" 2>/dev/null
 
     platform="$(dtcplatform)"
 
-# this is important because i don't wanna add an annoying ass prompt on startup to noxium
+    # this is important because i don't wanna add an annoying ass prompt on startup to noxium
     cat > "$confdir/other/config.json" << EOF
 {
   "platformselection": "$platform"
@@ -193,83 +178,6 @@ EOF
 
     ok "Completed"
     echo
-}
-
-installexecs() {
-    step "Downloading executables..."
-
-    if [ -n "$execdir" ] && [ -d "$execdir" ]; then
-        rm -rf "$execdir"/* 2>/dev/null
-    fi
-
-    zip_name="$execdir/noxium-api.zip"
-
-    curl -fsSL "$noxapi" -o "$zip_name" >/dev/null 2>&1 || { err "failed to download"; exit 1; } # api
-
-    ok "Completed"
-    echo
-
-    step "Extracting executables"
-
-    unzip -o -q "$zip_name" -d "$execdir" || {
-        err "failed to unzip"
-        exit 1
-    }
-
-    find "$execdir" -type f ! -name "*.zip" -exec chmod +x {} \;
-
-    rm -f "$zip_name"
-
-    ok "Completed"
-    echo
-}
-
-installapp() {
-    step "Downloading Noxium Launcher..."
-
-    if [ -e "/Applications/NoxiumLauncher.app" ]; then
-        sudo rm -rf "/Applications/NoxiumLauncher.app" 2>/dev/null
-    fi
-
-    zip_name="./NoxiumLauncher.zip"
-
-    total=$(curl -sI "$noxlauncherzip" | grep -i Content-Length | awk '{print $2}' | tr -d '\r')
-    [ -z "$total" ] && total=1
-
-    curl -fsSL "$noxlauncherzip" -o "$zip_name" >/dev/null 2>&1 &
-    pid=$!
-
-    while kill -0 $pid 2>/dev/null; do
-        if [ -f "$zip_name" ]; then
-            current=$(stat -f%z "$zip_name" 2>/dev/null || echo 0)
-            progress_bar "$total" "$current"
-        fi
-        sleep 0.1
-    done
-
-    wait $pid
-    progress_bar "$total" "$total"
-    echo
-
-    ok "Completed"
-    echo
-
-    step "Installing Noxium Launcher..."
-
-    unzip -o -q "$zip_name" 2>/dev/null
-    app_found=$(find . -maxdepth 1 -name "*.app" -type d | head -n 1)
-    if [ -n "$app_found" ] && [ -d "$app_found" ]; then
-        sudo mv "$app_found" "/Applications/NoxiumLauncher.app" 2>/dev/null
-        ok "Completed"
-        echo
-    else
-        echo -e " ${CYAN}✘${RESET}"
-        err "Failed..."
-    fi
-
-    if [ -n "$zip_name" ] && [ -f "$zip_name" ]; then
-        rm -f "$zip_name"
-    fi
 }
 
 installui() {
@@ -288,7 +196,7 @@ installui() {
     curl -fsSL "$noxui" -o "$zip_name" >/dev/null 2>&1 &
     pid=$!
 
-    while kill -0 $pid 2>/dev/null; do
+    while kill -0 "$pid" 2>/dev/null; do
         if [ -f "$zip_name" ]; then
             current=$(stat -f%z "$zip_name" 2>/dev/null || echo 0)
             progress_bar "$total" "$current"
@@ -296,7 +204,7 @@ installui() {
         sleep 0.1
     done
 
-    wait $pid
+    wait "$pid"
     progress_bar "$total" "$total"
     echo
 
@@ -314,6 +222,7 @@ installui() {
     else
         echo -e " ${CYAN}✘${RESET}"
         err "Failed..."
+        exit 1
     fi
 
     if [ -n "$zip_name" ] && [ -f "$zip_name" ]; then
@@ -334,30 +243,14 @@ signroblox() {
         codesign --force --deep --sign - "/Applications/RobloxPlayer.app" 2>/dev/null
     fi
 
-    if [ -d "/Applications/NoxiumLauncher.app" ]; then
-        codesign --force --deep --sign - "/Applications/NoxiumLauncher.app" 2>/dev/null
-    fi
-
     if [ -d "/Applications/Noxium.app" ]; then
-        codesign --force --deep --sign - "/Applications/Noxium.app" 2>/dev/null
-    fi
-
-    if [ -f "$execdir/noxiumapi" ]; then
-        codesign --force --deep --sign - "$execdir/noxiumapi" 2>/dev/null
+        xattr -cr "/Applications/Noxium.app" 2>/dev/null
+        codesign --verify --deep --strict "/Applications/Noxium.app"
     fi
 
     # incase the codesigning above doesn't do shit (again, i'm lazy to review my own work)
-    # curl -fsSL https://usenoxium.xyz/other/injectiontempfix.sh 2>/dev/null | bash > /dev/null 2>&1 # putting this here cuz i'm lazy as shit
+    # curl -fsSL https://noxium.yeenrux.dev/other/injectiontempfix.sh 2>/dev/null | bash > /dev/null 2>&1 # putting this here cuz i'm lazy as shit
 
-    ok "Completed"
-    echo
-}
-
-cleanup() {
-    step "Cleaning up..."
-    if [ -f "./signing.entitlements" ]; then
-        rm -f "./signing.entitlements" 2>/dev/null
-    fi
     ok "Completed"
     echo
 }
@@ -378,8 +271,8 @@ pintodock() {
         changed=true
     fi
 
-    if [ -d "/Applications/NoxiumLauncher.app" ] && ! echo "$dockapps" | grep -q "NoxiumLauncher.app"; then
-        defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>/Applications/NoxiumLauncher.app</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"
+    if [ -d "/Applications/Noxium.app" ] && ! echo "$dockapps" | grep -q "Noxium.app"; then
+        defaults write com.apple.dock persistent-apps -array-add "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>/Applications/Noxium.app</string><key>_CFURLStringType</key><integer>0</integer></dict></dict></dict>"
         changed=true
     fi
 
@@ -398,14 +291,10 @@ echo -e "${BOLD}${PURPLE}▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬�
 echo
 
 setupdirs
-installexecs
 checkversions
-getents 
 installroblox
-installapp
 installui
 signroblox
-cleanup
 pintodock
 
 echo
@@ -417,4 +306,3 @@ echo
 ok "UseNoxium.xyz"
 echo -e "${BOLD}${DARK_PURPLE}  Noxium MacOS Install Script Made By: @needrose (GITHUB)${RESET}"
 echo -e "${BOLD}${DARK_PURPLE}  Noxium MacOS Made By: @falrux (GITHUB) & @seviordev (GITHUB)${RESET}"
-echo
