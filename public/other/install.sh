@@ -84,7 +84,7 @@ progress_bar() {
 
 checkversions() {
     step "Checking versions..."
-    terno_version=$(curl -s "$noxversionapi" 2>/dev/null | grep -oE '"rbxversion":[[:space:]]*"[^"]*"' | cut -d'"' -f4)
+    terno_version=$(curl -fsSL "$noxversionapi" | grep -oE '"roblox-version-hash"[[:space:]]*:[[:space:]]*"[^"]*"' | cut -d'"' -f4)
     ro_versions=$(curl -s "$robloxapi" 2>/dev/null)
     ro_version=$(echo "$ro_versions" | grep -oE '"clientVersionUpload":"[^"]*"' | cut -d'"' -f4)
 
