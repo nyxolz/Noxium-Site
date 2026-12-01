@@ -303,6 +303,6 @@ ok "Completed"
 
 echo
 echo
-ok "UseNoxium.xyz"
+ok "noxium.yeenrux.dev"
 echo -e "${BOLD}${DARK_PURPLE}  Noxium MacOS Install Script Made By: @needrose (GITHUB)${RESET}"
 echo -e "${BOLD}${DARK_PURPLE}  Noxium MacOS Made By: @falrux (GITHUB) & @seviordev (GITHUB)${RESET}"
